@@ -88,8 +88,20 @@ export class Id {
     return Id.fromBytes(b);
   }
 
-  static profileId(id: Id, nonce: bigint): Id {
-    const bigIntHash = poseidon.hash([id.bigInt(), nonce]);
+  // ProfileId calculates the Profile Id from the Identity and profile nonce. If nonce is
+  // null or zero a copy of the id is returned, as Go's ProfileID returns an ID by value.
+  // hash is the Poseidon of the scalar field the id lives in (BN254 by default);
+  // Curve.profileId passes its own.
+  static profileId(
+    id: Id,
+    nonce: bigint | null,
+    hash: (inputs: bigint[]) => bigint = (inputs) => poseidon.hash(inputs)
+  ): Id {
+    if (!nonce) {
+      const { typ, genesis } = BytesHelper.decomposeBytes(id.bytes);
+      return new Id(typ, genesis);
+    }
+    const bigIntHash = hash([id.bigInt(), nonce]);
     const { typ } = BytesHelper.decomposeBytes(id.bytes);
     const genesis = BytesHelper.intToNBytes(bigIntHash, 27);
     return new Id(typ, genesis);
@@ -98,9 +110,10 @@ export class Id {
   // IdGenesisFromIdenState calculates the genesis ID from an Identity State.
   static idGenesisFromIdenState(
     typ: Uint8Array, //nolint:revive
-    state: bigint
+    state: bigint,
+    q: bigint = Constants.Q
   ): Id {
-    const idenStateData = ElemBytes.fromInt(state);
+    const idenStateData = ElemBytes.fromInt(state, q);
 
     // we take last 27 bytes, because of swapped endianness
     const idGenesisBytes = idenStateData.bytes.slice(idenStateData.bytes.length - 27);

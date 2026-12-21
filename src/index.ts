@@ -1,5 +1,6 @@
 export * from './claim';
 export * from './constants';
+export * from './curve';
 export * from './did';
 export * from './elemBytes';
 export * from './id';

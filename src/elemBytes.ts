@@ -1,6 +1,6 @@
 import { Hex, sha256 } from '@iden3/js-crypto';
 import { Constants } from './constants';
-import { checkBigIntInField, encoder, fromLittleEndian, toLittleEndian } from './utils';
+import { encoder, fromLittleEndian, inField, toLittleEndian } from './utils';
 export class BytesHelper {
   static intToBytes(int: bigint): Uint8Array {
     return BytesHelper.intToNBytes(int, Constants.BYTES_LENGTH);
@@ -89,8 +89,8 @@ export class ElemBytes {
     return BytesHelper.bytesToInt(this._bytes);
   }
 
-  setBigInt(n: bigint): ElemBytes {
-    if (!checkBigIntInField(n)) {
+  setBigInt(n: bigint, q: bigint = Constants.Q): ElemBytes {
+    if (!inField(n, q)) {
       throw Constants.ERRORS.DATA_OVERFLOW;
     }
     this._bytes = BytesHelper.intToBytes(n);
@@ -122,8 +122,8 @@ export class ElemBytes {
     return result;
   }
 
-  static fromInt(i: bigint): ElemBytes {
-    if (!checkBigIntInField(i)) {
+  static fromInt(i: bigint, q: bigint = Constants.Q): ElemBytes {
+    if (!inField(i, q)) {
       throw Constants.ERRORS.DATA_OVERFLOW;
     }
     const bytes = BytesHelper.intToBytes(i);

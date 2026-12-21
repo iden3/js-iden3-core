@@ -4,13 +4,12 @@ import { ElemBytes } from './elemBytes';
 import { Id } from './id';
 import { SchemaHash } from './schemaHash';
 import {
-  checkBigIntArrayInField,
-  checkBigIntInField,
   putUint64 as getBytesFromUint64,
   getDateFromUnixTimestamp,
   getUint32,
   getUint64,
   getUnixTimestamp,
+  inField,
   putUint32
 } from './utils';
 
@@ -201,21 +200,20 @@ export class Claim {
 
   // SetValueDataInts sets data to value slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  setValueDataInts(slotA: bigint | null, slotB: bigint | null): void {
-    this._value[2] = this.setSlotInt(slotA, SlotName.ValueA);
-    this._value[3] = this.setSlotInt(slotB, SlotName.ValueB);
+  setValueDataInts(slotA: bigint | null, slotB: bigint | null, q: bigint = Constants.Q): void {
+    this._value[2] = this.setSlotInt(slotA, SlotName.ValueA, q);
+    this._value[3] = this.setSlotInt(slotB, SlotName.ValueB, q);
   }
   // SetValueDataBytes sets data to value slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  setValueDataBytes(slotA: Uint8Array, slotB: Uint8Array): void {
-    this._value[2] = this.setSlotBytes(slotA, SlotName.ValueA);
-    this._value[3] = this.setSlotBytes(slotB, SlotName.ValueB);
+  setValueDataBytes(slotA: Uint8Array, slotB: Uint8Array, q: bigint = Constants.Q): void {
+    this._value[2] = this.setSlotBytes(slotA, SlotName.ValueA, q);
+    this._value[3] = this.setSlotBytes(slotB, SlotName.ValueB, q);
   }
   // SetValueData sets data to value slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  setValueData(slotA: ElemBytes, slotB: ElemBytes): void {
-    const slotsAsInts: bigint[] = [slotA.toBigInt(), slotB.toBigInt()];
-    if (!checkBigIntArrayInField(slotsAsInts)) {
+  setValueData(slotA: ElemBytes, slotB: ElemBytes, q: bigint = Constants.Q): void {
+    if (!inField(slotA.toBigInt(), q) || !inField(slotB.toBigInt(), q)) {
       throw Constants.ERRORS.DATA_OVERFLOW;
     }
     this._value[2] = slotA;
@@ -223,20 +221,24 @@ export class Claim {
   }
   // SetIndexDataInts sets data to index slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  setIndexDataInts(slotA: bigint | null, slotB: bigint | null): void {
-    this._index[2] = this.setSlotInt(slotA, SlotName.IndexA);
-    this._index[3] = this.setSlotInt(slotB, SlotName.IndexB);
+  setIndexDataInts(slotA: bigint | null, slotB: bigint | null, q: bigint = Constants.Q): void {
+    this._index[2] = this.setSlotInt(slotA, SlotName.IndexA, q);
+    this._index[3] = this.setSlotInt(slotB, SlotName.IndexB, q);
   }
   // SetIndexDataBytes sets data to index slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  setIndexDataBytes(slotA: Uint8Array | null, slotB: Uint8Array | null): void {
-    this._index[2] = this.setSlotBytes(slotA, SlotName.IndexA);
-    this._index[3] = this.setSlotBytes(slotB, SlotName.IndexB);
+  setIndexDataBytes(
+    slotA: Uint8Array | null,
+    slotB: Uint8Array | null,
+    q: bigint = Constants.Q
+  ): void {
+    this._index[2] = this.setSlotBytes(slotA, SlotName.IndexA, q);
+    this._index[3] = this.setSlotBytes(slotB, SlotName.IndexB, q);
   }
 
-  private setSlotBytes(value: Uint8Array | null, slotName: SlotName): ElemBytes {
+  private setSlotBytes(value: Uint8Array | null, slotName: SlotName, q: bigint): ElemBytes {
     const slot = new ElemBytes(value);
-    if (!checkBigIntInField(slot.toBigInt())) {
+    if (!inField(slot.toBigInt(), q)) {
       throw new ErrSlotOverflow(slotName);
     }
     return slot;
@@ -280,20 +282,19 @@ export class Claim {
     }
   }
 
-  public setSlotInt(value: bigint | null, slotName: SlotName): ElemBytes {
+  public setSlotInt(value: bigint | null, slotName: SlotName, q: bigint = Constants.Q): ElemBytes {
     if (!value) {
       value = BigInt(0);
     }
-    if (!checkBigIntInField(value)) {
+    if (!inField(value, q)) {
       throw new ErrSlotOverflow(slotName);
     }
-    return new ElemBytes().setBigInt(value);
+    return new ElemBytes().setBigInt(value, q);
   }
   // SetIndexData sets data to index slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  setIndexData(slotA: ElemBytes, slotB: ElemBytes) {
-    const slotsAsInts: bigint[] = [slotA.toBigInt(), slotB.toBigInt()];
-    if (!checkBigIntArrayInField(slotsAsInts)) {
+  setIndexData(slotA: ElemBytes, slotB: ElemBytes, q: bigint = Constants.Q) {
+    if (!inField(slotA.toBigInt(), q) || !inField(slotB.toBigInt(), q)) {
       throw Constants.ERRORS.DATA_OVERFLOW;
     }
     this._index[2] = slotA;
@@ -418,10 +419,10 @@ export class Claim {
   }
 
   // SetIndexMerklizedRoot sets merklized root to index. Removes root from value[2] if any.
-  setIndexMerklizedRoot(r: bigint): void {
+  setIndexMerklizedRoot(r: bigint, q: bigint = Constants.Q): void {
     this.resetValueMerklizedRoot();
     this.setFlagMerklized(MerklizedRootPosition.Index);
-    this.index[2] = this.setSlotInt(r, SlotName.IndexA);
+    this.index[2] = this.setSlotInt(r, SlotName.IndexA, q);
   }
 
   resetIndexMerklizedRoot() {
@@ -429,10 +430,10 @@ export class Claim {
   }
 
   // SetValueMerklizedRoot sets merklized root to value. Removes root from index[2] if any.
-  setValueMerklizedRoot(r: bigint): void {
+  setValueMerklizedRoot(r: bigint, q: bigint = Constants.Q): void {
     this.resetIndexMerklizedRoot();
     this.setFlagMerklized(MerklizedRootPosition.Value);
-    this.value[2] = this.setSlotInt(r, SlotName.ValueA);
+    this.value[2] = this.setSlotInt(r, SlotName.ValueA, q);
   }
   resetValueMerklizedRoot() {
     this._value[2] = new ElemBytes(new Uint8Array(Constants.BYTES_LENGTH).fill(0));
@@ -489,7 +490,7 @@ export class Claim {
     return this.rawSlotsAsInts().map((b) => b.toString());
   }
 
-  unMarshalJson(b: string): Claim {
+  unMarshalJson(b: string, q: bigint = Constants.Q): Claim {
     const ints: bigint[] = JSON.parse(b).map((s: string) => BigInt(s));
 
     if (ints.length !== this._index.length + this._value.length) {
@@ -499,9 +500,9 @@ export class Claim {
     this._value = [];
     for (let i = 0, j = Constants.ELEM_BYTES_LENGTH; i < ints.length / 2; i++, j++) {
       this._index[i] = new ElemBytes();
-      this._index[i].setBigInt(ints[i]);
+      this._index[i].setBigInt(ints[i], q);
       this._value[i] = new ElemBytes();
-      this._value[i].setBigInt(ints[j]);
+      this._value[i].setBigInt(ints[j], q);
     }
     return this;
   }
@@ -521,13 +522,16 @@ export class Claim {
     return Hex.encodeString(b);
   }
 
-  fromHex(hex: string): Claim {
+  // q is optional: when omitted the slots are not validated against the field (legacy behavior).
+  fromHex(hex: string, q?: bigint): Claim {
     const b = Hex.decodeString(hex);
-    this.unMarshalBinary(b);
+    this.unMarshalBinary(b, q);
     return this;
   }
 
-  unMarshalBinary(data: Uint8Array): void {
+  // q is optional: when omitted the slots are not validated against the field (legacy
+  // behavior, kept so previously decodable claims keep decoding). Pass q to validate.
+  unMarshalBinary(data: Uint8Array, q?: bigint): void {
     const wantLen = 2 * Constants.ELEM_BYTES_LENGTH * Constants.BYTES_LENGTH;
     if (data.length !== wantLen) {
       throw new Error('unexpected length of input data');
@@ -541,6 +545,26 @@ export class Claim {
       this._value[i] = new ElemBytes(
         data.slice(j * Constants.BYTES_LENGTH, (j + 1) * Constants.BYTES_LENGTH)
       );
+    }
+    if (q === undefined) {
+      return;
+    }
+    // Validate every index slot before any value slot, so that a claim with both out of field
+    // reports the index one, as Go's UnmarshalBinary does.
+    for (const [name, slots] of [
+      ['index', this._index],
+      ['value', this._value]
+    ] as const) {
+      slots.forEach((slot, i) => {
+        if (!inField(slot.toBigInt(), q)) {
+          throw new Error(
+            `can't set ${name} slot #${i}: ${Constants.ERRORS.DATA_OVERFLOW.message}`,
+            {
+              cause: Constants.ERRORS.DATA_OVERFLOW
+            }
+          );
+        }
+      });
     }
   }
 }
@@ -601,70 +625,90 @@ export class ClaimOptions {
 
   // WithIndexData sets data to index slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  static withIndexData(slotA: ElemBytes, slotB: ElemBytes): ClaimOption {
-    return (c: Claim) => c.setIndexData(slotA, slotB);
+  static withIndexData(slotA: ElemBytes, slotB: ElemBytes, q: bigint = Constants.Q): ClaimOption {
+    return (c: Claim) => c.setIndexData(slotA, slotB, q);
   }
 
   // WithIndexDataBytes sets data to index slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  static withIndexDataBytes(slotA: Uint8Array | null, slotB: Uint8Array | null): ClaimOption {
-    return (c: Claim) => c.setIndexDataBytes(slotA, slotB);
+  static withIndexDataBytes(
+    slotA: Uint8Array | null,
+    slotB: Uint8Array | null,
+    q: bigint = Constants.Q
+  ): ClaimOption {
+    return (c: Claim) => c.setIndexDataBytes(slotA, slotB, q);
   }
 
   // WithIndexDataInts sets data to index slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  static withIndexDataInts(slotA: bigint | null, slotB: bigint | null): ClaimOption {
-    return (c: Claim) => c.setIndexDataInts(slotA, slotB);
+  static withIndexDataInts(
+    slotA: bigint | null,
+    slotB: bigint | null,
+    q: bigint = Constants.Q
+  ): ClaimOption {
+    return (c: Claim) => c.setIndexDataInts(slotA, slotB, q);
   }
 
   // WithValueData sets data to value slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  static withValueData(slotA: ElemBytes, slotB: ElemBytes): ClaimOption {
-    return (c: Claim) => c.setValueData(slotA, slotB);
+  static withValueData(slotA: ElemBytes, slotB: ElemBytes, q: bigint = Constants.Q): ClaimOption {
+    return (c: Claim) => c.setValueData(slotA, slotB, q);
   }
 
   // WithValueDataBytes sets data to value slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  static withValueDataBytes(slotA: Uint8Array, slotB: Uint8Array): ClaimOption {
-    return (c: Claim) => c.setValueDataBytes(slotA, slotB);
+  static withValueDataBytes(
+    slotA: Uint8Array,
+    slotB: Uint8Array,
+    q: bigint = Constants.Q
+  ): ClaimOption {
+    return (c: Claim) => c.setValueDataBytes(slotA, slotB, q);
   }
 
   // WithValueDataInts sets data to value slots A & B.
   // Returns ErrSlotOverflow if slotA or slotB value are too big.
-  static withValueDataInts(slotA: bigint | null, slotB: bigint | null): ClaimOption {
-    return (c: Claim) => c.setValueDataInts(slotA, slotB);
+  static withValueDataInts(
+    slotA: bigint | null,
+    slotB: bigint | null,
+    q: bigint = Constants.Q
+  ): ClaimOption {
+    return (c: Claim) => c.setValueDataInts(slotA, slotB, q);
   }
 
   // WithIndexMerklizedRoot sets root to index i_2
   // Returns ErrSlotOverflow if root value are too big.
-  static withIndexMerklizedRoot(r: bigint): ClaimOption {
+  static withIndexMerklizedRoot(r: bigint, q: bigint = Constants.Q): ClaimOption {
     return (c: Claim) => {
       c.setFlagMerklized(MerklizedRootPosition.Index);
-      c.index[2] = c.setSlotInt(r, SlotName.IndexA);
+      c.index[2] = c.setSlotInt(r, SlotName.IndexA, q);
     };
   }
 
   // WithValueMerklizedRoot sets root to value v_2
   // Returns ErrSlotOverflow if root value are too big.
-  static withValueMerklizedRoot(r: bigint): ClaimOption {
+  static withValueMerklizedRoot(r: bigint, q: bigint = Constants.Q): ClaimOption {
     return (c: Claim) => {
       c.setFlagMerklized(MerklizedRootPosition.Value);
-      c.value[2] = c.setSlotInt(r, SlotName.ValueA);
+      c.value[2] = c.setSlotInt(r, SlotName.ValueA, q);
     };
   }
 
   // WithMerklizedRoot sets root to value v_2 or index i_2
   // Returns ErrSlotOverflow if root value are too big.
-  static withMerklizedRoot(r: bigint, pos: MerklizedRootPosition): ClaimOption {
+  static withMerklizedRoot(
+    r: bigint,
+    pos: MerklizedRootPosition,
+    q: bigint = Constants.Q
+  ): ClaimOption {
     return (c: Claim) => {
       switch (pos) {
         case MerklizedRootPosition.Index:
           c.setFlagMerklized(MerklizedRootPosition.Index);
-          c.index[2] = c.setSlotInt(r, SlotName.IndexA);
+          c.index[2] = c.setSlotInt(r, SlotName.IndexA, q);
           break;
         case MerklizedRootPosition.Value:
           c.setFlagMerklized(MerklizedRootPosition.Value);
-          c.value[2] = c.setSlotInt(r, SlotName.ValueA);
+          c.value[2] = c.setSlotInt(r, SlotName.ValueA, q);
           break;
         default:
           throw Constants.ERRORS.INCORRECT_MERKLIZED_POSITION;
