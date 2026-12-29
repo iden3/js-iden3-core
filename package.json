@@ -83,7 +83,8 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@iden3/js-crypto": "1.4.0"
+    "@iden3/js-crypto": "2.0.0",
+    "@noble/hashes": "2.2.0"
   },
   "overrides": {
     "minimatch": "11.0.12",

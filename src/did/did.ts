@@ -1,4 +1,4 @@
-import { sha256 } from '@iden3/js-crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
 import {
   Blockchain,
   Constants,
