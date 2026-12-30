@@ -67,7 +67,12 @@ export function getDateFromUnixTimestamp(n: number): Date {
 
 // checkBigIntInField checks if given *big.Int fits in a Field Q element
 export function checkBigIntInField(a: bigint): boolean {
-  return a < Constants.Q;
+  return inField(a, Constants.Q);
+}
+
+// inField checks if a is in [0, q)
+export function inField(a: bigint, q: bigint): boolean {
+  return a >= 0n && a < q;
 }
 
 export function checkBigIntArrayInField(arr: bigint[]): boolean {
